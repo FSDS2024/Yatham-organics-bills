@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yatham Organics - Bill Generator</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#f4f7f2;color:#1f2a1f}
+  .container{max-width:1100px;margin:0 auto;padding:20px}
+  .header{background:#214d2b;color:#fff;border-radius:16px;padding:24px;margin-bottom:18px;display:flex;justify-content:space-between;gap:20px;align-items:center}
+  .brand h1{margin:0 0 5px;font-size:28px}.brand p{margin:0;opacity:.9}
+  .bill-no{background:rgba(255,255,255,.12);padding:12px 15px;border-radius:10px;text-align:right}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 3px 14px rgba(0,0,0,.07);margin-bottom:18px}
+  .card h2{font-size:18px;margin:0 0 15px;color:#214d2b}
+  label{display:block;font-size:13px;font-weight:bold;margin-bottom:6px}
+  input,select,button{font:inherit}
+  input,select{width:100%;padding:11px;border:1px solid #ccd5ca;border-radius:9px;background:#fff}
+  .customer-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:10px}
+  .row .amount{font-weight:bold;padding:11px 0;text-align:right}
+  .btn{border:0;border-radius:9px;padding:11px 15px;cursor:pointer;font-weight:bold}
+  .btn-primary{background:#214d2b;color:#fff}.btn-secondary{background:#e7eee5;color:#214d2b}
+  .btn-danger{background:#f8dddd;color:#a11b1b;padding:10px 12px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap}
+  .summary{margin-left:auto;max-width:360px}
+  .summary-line{display:flex;justify-content:space-between;padding:7px 0}
+  .grand{border-top:2px solid #214d2b;margin-top:8px;padding-top:12px;font-size:21px;font-weight:bold}
+  .empty{text-align:center;color:#777;padding:20px}
+  .notice{font-size:12px;color:#657065;margin-top:8px}
+  .footer{text-align:center;color:#6b746b;font-size:12px;padding:10px}
+  #printArea{display:none}
+
+  @media(max-width:700px){
+    .container{padding:10px}.header{flex-direction:column;align-items:flex-start}
+    .bill-no{width:100%;text-align:left}.grid,.customer-grid{grid-template-columns:1fr}
+    .row{grid-template-columns:1fr 100px 100px auto}
+    .row .amount{display:none}
+  }
+
+  @media print{
+    body{background:#fff}
+    .container{display:none}
+    #printArea{display:block;padding:20px;font-family:Arial,sans-serif;color:#111}
+    .print-header{display:flex;justify-content:space-between;border-bottom:2px solid #222;padding-bottom:12px}
+    .print-header h1{margin:0}.print-meta{text-align:right;font-size:12px}
+    .print-customer{margin:15px 0;font-size:13px}
+    .print-table{width:100%;border-collapse:collapse;font-size:13px}
+    .print-table th,.print-table td{border-bottom:1px solid #ddd;padding:8px;text-align:left}
+    .print-table th:nth-child(n+2),.print-table td:nth-child(n+2){text-align:right}
+    .print-total{margin-left:auto;width:300px;margin-top:15px;font-size:13px}
+    .print-total div{display:flex;justify-content:space-between;padding:4px}
+    .print-total .final{border-top:2px solid #222;font-size:18px;font-weight:bold;padding-top:8px}
+    .thanks{text-align:center;margin-top:35px;font-size:13px}
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="brand">
+      <h1>YATHAM ORGANICS</h1>
+      <p>Natural • Traditional • Quality Foods</p>
+    </div>
+    <div class="bill-no">
+      <strong>Bill No.</strong><br>
+      <span id="billNumber"></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Customer Details</h2>
+      <div class="customer-grid">
+        <div>
+          <label for="customerName">Customer Name</label>
+          <input id="customerName" type="text" placeholder="Enter customer name">
+        </div>
+        <div>
+          <label for="customerMobile">Mobile Number</label>
+          <input id="customerMobile" type="tel" placeholder="Enter mobile number">
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <label for="customerAddress">Address / Community</label>
+        <input id="customerAddress" type="text" placeholder="Optional">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Bill Settings</h2>
+      <div class="customer-grid">
+        <div>
+          <label for="billDate">Date</label>
+          <input id="billDate" type="date">
+        </div>
+        <div>
+          <label for="discount">Discount (₹)</label>
+          <input id="discount" type="number" min="0" step="0.01" value="0" oninput="calculateBill()">
+        </div>
+      </div>
+      <p class="notice">Prices below are sample prices from your Yatham Organics price list. Edit the product master in the code when you are ready to connect Excel/Google Sheets.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Products</h2>
+    <div id="items"></div>
+    <button class="btn btn-secondary" onclick="addItem()">+ Add Product</button>
+  </div>
+
+  <div class="card">
+    <div class="summary">
+      <div class="summary-line"><span>Subtotal</span><strong id="subtotal">₹0.00</strong></div>
+      <div class="summary-line"><span>Discount</span><strong id="discountDisplay">₹0.00</strong></div>
+      <div class="summary-line grand"><span>Grand Total</span><span id="grandTotal">₹0.00</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="actions">
+      <button class="btn btn-primary" onclick="printBill()">🖨️ Print / Save PDF</button>
+      <button class="btn btn-secondary" onclick="shareWhatsApp()">📱 WhatsApp Bill</button>
+      <button class="btn btn-secondary" onclick="newBill()">＋ New Bill</button>
+    </div>
+  </div>
+
+  <div class="footer">Yatham Organics • Thank you for your purchase</div>
+</div>
+
+<div id="printArea"></div>
+
+<script>
+/*
+  ============================
+  YATHAM ORGANICS PRODUCT MASTER
+  ============================
+  Add/edit products here.
+
+  price200, price500 and price1kg are prices for the package sizes.
+  Later this can be replaced with Google Sheets / Excel data.
+*/
+const products = [
+  {
+    id: "toor-dal",
+    name: "కంది పప్పు (Unpolished Toor Dal)",
+    price200: 41.80,
+    price500: 93.10,
+    price1kg: 178.60
+  },
+  {
+    id: "moong-dal",
+    name: "పెసరపప్పు (Dehulled Moong Dal)",
+    price200: 0,
+    price500: 0,
+    price1kg: 0
+  },
+  {
+    id: "urad-dal",
+    name: "మినపప్పు (Urad Dal)",
+    price200: 0,
+    price500: 0,
+    price1kg: 0
+  },
+  {
+    id: "chana-dal",
+    name: "శెనగపప్పు (Chana Dal)",
+    price200: 0,
+    price500: 0,
+    price1kg: 0
+  }
+];
+
+let billCounter = Number(localStorage.getItem("yathamBillCounter") || "0");
+
+function formatCurrency(value){
+  return "₹" + Number(value || 0).toFixed(2);
+}
+
+function generateBillNumber(){
+  billCounter++;
+  localStorage.setItem("yathamBillCounter", billCounter);
+  const d = new Date();
+  const datePart = String(d.getFullYear()).slice(-2)
+    + String(d.getMonth()+1).padStart(2,"0")
+    + String(d.getDate()).padStart(2,"0");
+  return "YO-" + datePart + "-" + String(billCounter).padStart(4,"0");
+}
+
+function setToday(){
+  const d = new Date();
+  document.getElementById("billDate").value =
+    d.getFullYear() + "-" +
+    String(d.getMonth()+1).padStart(2,"0") + "-" +
+    String(d.getDate()).padStart(2,"0");
+}
+
+function productOptions(){
+  return products.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+}
+
+function addItem(){
+  const container = document.getElementById("items");
+  const div = document.createElement("div");
+  div.className = "row item-row";
+  div.innerHTML = `
+    <div>
+      <label>Product</label>
+      <select class="product" onchange="updatePrice(this)">
+        ${productOptions()}
+      </select>
+    </div>
+    <div>
+      <label>Pack</label>
+      <select class="pack" onchange="updatePrice(this)">
+        <option value="200">200 g</option>
+        <option value="500" selected>500 g</option>
+        <option value="1000">1 kg</option>
+      </select>
+    </div>
+    <div>
+      <label>Qty</label>
+      <input class="qty" type="number" min="1" value="1" oninput="calculateBill()">
+    </div>
+    <button class="btn btn-danger" onclick="removeItem(this)" title="Remove">✕</button>
+    <div class="amount"></div>
+  `;
+  container.appendChild(div);
+  updatePrice(div.querySelector(".product"));
+}
+
+function removeItem(button){
+  const row = button.closest(".item-row");
+  row.remove();
+  calculateBill();
+}
+
+function updatePrice(element){
+  const row = element.closest(".item-row");
+  const productId = row.querySelector(".product").value;
+  const pack = row.querySelector(".pack").value;
+  const product = products.find(p => p.id === productId);
+  if(!product) return;
+
+  const price = pack === "200" ? product.price200 :
+                pack === "500" ? product.price500 :
+                product.price1kg;
+
+  row.dataset.price = price || 0;
+  calculateBill();
+}
+
+function calculateBill(){
+  let subtotal = 0;
+
+  document.querySelectorAll(".item-row").forEach(row => {
+    const price = Number(row.dataset.price || 0);
+    const qty = Number(row.querySelector(".qty").value || 0);
+    const amount = price * qty;
+    subtotal += amount;
+    row.querySelector(".amount").textContent = formatCurrency(amount);
+  });
+
+  let discount = Number(document.getElementById("discount").value || 0);
+  if(discount < 0) discount = 0;
+  if(discount > subtotal) discount = subtotal;
+
+  const total = subtotal - discount;
+
+  document.getElementById("subtotal").textContent = formatCurrency(subtotal);
+  document.getElementById("discountDisplay").textContent = formatCurrency(discount);
+  document.getElementById("grandTotal").textContent = formatCurrency(total);
+}
+
+function getBillData(){
+  const items = [];
+
+  document.querySelectorAll(".item-row").forEach(row => {
+    const productId = row.querySelector(".product").value;
+    const product = products.find(p => p.id === productId);
+    const pack = row.querySelector(".pack").value;
+    const qty = Number(row.querySelector(".qty").value || 0);
+    const price = Number(row.dataset.price || 0);
+
+    if(product && qty > 0){
+      items.push({
+        name: product.name,
+        pack: pack === "200" ? "200 g" : pack === "500" ? "500 g" : "1 kg",
+        qty,
+        price,
+        amount: price * qty
+      });
+    }
+  });
+
+  const subtotal = items.reduce((sum,i) => sum + i.amount, 0);
+  const discount = Math.min(Math.max(Number(document.getElementById("discount").value || 0),0), subtotal);
+
+  return {
+    billNo: document.getElementById("billNumber").textContent,
+    date: document.getElementById("billDate").value,
+    customerName: document.getElementById("customerName").value.trim() || "Walk-in Customer",
+    customerMobile: document.getElementById("customerMobile").value.trim(),
+    customerAddress: document.getElementById("customerAddress").value.trim(),
+    items,
+    subtotal,
+    discount,
+    total: subtotal - discount
+  };
+}
+
+function printBill(){
+  const data = getBillData();
+
+  if(data.items.length === 0){
+    alert("Please add at least one product.");
+    return;
+  }
+
+  const formattedDate = data.date ? new Date(data.date + "T00:00:00").toLocaleDateString("en-IN") : "";
+
+  document.getElementById("printArea").innerHTML = `
+    <div class="print-header">
+      <div>
+        <h1>YATHAM ORGANICS</h1>
+        <div>Natural • Traditional • Quality Foods</div>
+      </div>
+      <div class="print-meta">
+        <strong>Bill No:</strong> ${escapeHtml(data.billNo)}<br>
+        <strong>Date:</strong> ${escapeHtml(formattedDate)}
+      </div>
+    </div>
+
+    <div class="print-customer">
+      <strong>Customer:</strong> ${escapeHtml(data.customerName)}
+      ${data.customerMobile ? " &nbsp; | &nbsp; <strong>Mobile:</strong> " + escapeHtml(data.customerMobile) : ""}
+      ${data.customerAddress ? "<br><strong>Address:</strong> " + escapeHtml(data.customerAddress) : ""}
+    </div>
+
+    <table class="print-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Product</th>
+          <th>Pack</th>
+          <th>Qty</th>
+          <th>Rate</th>
+          <th>Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.items.map((item,index)=>`
+          <tr>
+            <td>${index+1}</td>
+            <td>${escapeHtml(item.name)}</td>
+            <td>${item.pack}</td>
+            <td>${item.qty}</td>
+            <td>${formatCurrency(item.price)}</td>
+            <td>${formatCurrency(item.amount)}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+
+    <div class="print-total">
+      <div><span>Subtotal</span><strong>${formatCurrency(data.subtotal)}</strong></div>
+      <div><span>Discount</span><strong>${formatCurrency(data.discount)}</strong></div>
+      <div class="final"><span>Grand Total</span><strong>${formatCurrency(data.total)}</strong></div>
+    </div>
+
+    <div class="thanks">
+      Thank you for choosing Yatham Organics!<br>
+      We appreciate your support.
+    </div>
+  `;
+
+  window.print();
+}
+
+function shareWhatsApp(){
+  const data = getBillData();
+
+  if(data.items.length === 0){
+    alert("Please add at least one product.");
+    return;
+  }
+
+  let message = `*YATHAM ORGANICS*%0A`;
+  message += `Bill No: ${data.billNo}%0A`;
+  message += `Customer: ${data.customerName}%0A`;
+  if(data.customerMobile) message += `Mobile: ${data.customerMobile}%0A`;
+  message += `%0A*Items:*%0A`;
+
+  data.items.forEach((item,index)=>{
+    message += `${index+1}. ${item.name} - ${item.pack} × ${item.qty} = ${formatCurrency(item.amount)}%0A`;
+  });
+
+  message += `%0ASubtotal: ${formatCurrency(data.subtotal)}`;
+  message += `%0ADiscount: ${formatCurrency(data.discount)}`;
+  message += `%0A*Grand Total: ${formatCurrency(data.total)}*`;
+  message += `%0A%0AThank you for choosing Yatham Organics!`;
+
+  const mobile = data.customerMobile.replace(/\D/g,"");
+  const url = mobile
+    ? `https://wa.me/${mobile}?text=${message}`
+    : `https://wa.me/?text=${message}`;
+
+  window.open(url, "_blank");
+}
+
+function newBill(){
+  if(!confirm("Start a new bill? Current bill data will be cleared.")) return;
+
+  document.getElementById("customerName").value = "";
+  document.getElementById("customerMobile").value = "";
+  document.getElementById("customerAddress").value = "";
+  document.getElementById("discount").value = "0";
+  document.getElementById("items").innerHTML = "";
+  document.getElementById("billNumber").textContent = generateBillNumber();
+  setToday();
+  addItem();
+  calculateBill();
+}
+
+function escapeHtml(value){
+  return String(value)
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;")
+    .replace(/'/g,"&#039;");
+}
+
+// Initialize
+document.getElementById("billNumber").textContent = generateBillNumber();
+setToday();
+addItem();
+calculateBill();
+</script>
+
+</body>
+</html>
